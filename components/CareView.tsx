@@ -1,0 +1,134 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { Dose, Medicine } from '@/lib/client/today';
+import { localDateStr } from '@/lib/client/today';
+import { useT, useLocale } from '@/lib/client/i18n';
+import { fmtTime } from '@/lib/client/fmt';
+import HistoryLog from '@/components/HistoryLog';
+import NotifSetupCard from '@/components/NotifSetupCard';
+import MedicinesManager from '@/components/MedicinesManager';
+import type { MedicinePayload } from '@/components/MedicineForm';
+
+type CareState = {
+  permission: 'view' | 'setup';
+  timezone: string;
+  doses: Dose[];
+  medicines: Medicine[] | null;
+};
+
+const STATUS_ICON = { taken: '✓', missed: '✗', skipped: '—', pending: '⏳' } as const;
+
+// The read-only family view. No account, no code — the link is the key.
+// A caregiver can never mark a dose taken.
+export default function CareView({ token }: { token: string }) {
+  const t = useT();
+  const locale = useLocale();
+  const [state, setState] = useState<CareState | null>(null);
+  const [gone, setGone] = useState(false);
+  const [days, setDays] = useState(7);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/care/${token}/state?days=${days}`);
+      if (res.status === 404) {
+        setGone(true);
+        return;
+      }
+      if (res.ok) setState(await res.json());
+    } catch {
+      // offline: keep whatever is on screen
+    }
+  }, [token, days]);
+
+  useEffect(() => {
+    void load();
+    const timer = setInterval(load, 60_000);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  const todayDoses = useMemo(() => {
+    if (!state) return [];
+    const today = localDateStr(new Date());
+    return state.doses
+      .filter((d) => localDateStr(new Date(d.scheduled_for)) === today)
+      .sort((a, b) => (a.scheduled_for < b.scheduled_for ? -1 : 1));
+  }, [state]);
+
+  if (gone) {
+    return (
+      <div className="stack">
+        <h1>⛔ {t('care.revoked.title')}</h1>
+        <p>{t('care.revoked.body')}</p>
+      </div>
+    );
+  }
+
+  if (!state) return <p className="muted">{t('common.loading')}</p>;
+
+  const careApi = async (path: string, method: string, body?: unknown) => {
+    const res = await fetch(path, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error('care api failed');
+    await load();
+  };
+
+  return (
+    <div className="stack">
+      <h1>👪 {t('care.title')}</h1>
+      <p className="muted">
+        {t('care.lead')} {t('care.cannotConfirm')}
+      </p>
+
+      <NotifSetupCard
+        shareToken={token}
+        title={t('care.alertsTitle')}
+        body={t('care.alertsBody')}
+        buttonLabel={t('care.alertsButton')}
+      />
+
+      <div className="card card-notice">
+        <p style={{ margin: 0 }}>📱 {t('care.installHint')}</p>
+      </div>
+
+      <h2>{t('care.todayTitle')}</h2>
+      {todayDoses.length === 0 && <p className="muted">{t('history.empty')}</p>}
+      {todayDoses.map((dose) => (
+        <div className={`card dose-card ${dose.status === 'pending' ? '' : 'dose-done'}`} key={dose.id}>
+          <div>
+            <p className="dose-name">{dose.name}</p>
+            <span className="dose-time">🕐 {fmtTime(dose.scheduled_for, locale)}</span>
+            {dose.note && <p className="dose-note">{dose.note}</p>}
+          </div>
+          <p className={`status-word status-${dose.status}`}>
+            <span aria-hidden="true">{STATUS_ICON[dose.status]} </span>
+            {dose.status === 'taken' && dose.taken_at
+              ? t('today.takenAt', { time: fmtTime(dose.taken_at, locale) })
+              : t(`today.${dose.status}`)}
+          </p>
+        </div>
+      ))}
+
+      {state.permission === 'setup' && state.medicines && (
+        <>
+          <h2>{t('care.setupTitle')}</h2>
+          <MedicinesManager
+            medicines={state.medicines}
+            onCreate={(p: MedicinePayload) => careApi(`/api/care/${token}/medicines`, 'POST', p)}
+            onUpdate={(id, p) => careApi(`/api/care/${token}/medicines/${id}`, 'PUT', p)}
+            onDelete={(id) => careApi(`/api/care/${token}/medicines/${id}`, 'DELETE')}
+          />
+        </>
+      )}
+
+      <h2>{t('care.historyTitle')}</h2>
+      <button className="btn-quiet" onClick={() => setDays(days === 7 ? 30 : 7)}>
+        {days === 7 ? t('history.show30') : t('history.show7')}
+      </button>
+      <HistoryLog doses={state.doses} />
+    </div>
+  );
+}
