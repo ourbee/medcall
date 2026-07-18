@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useApp } from '@/lib/client/store';
 import { useT, LOCALES, LOCALE_NAMES, type Locale } from '@/lib/client/i18n';
 import type { MedicinePayload } from '@/components/MedicineForm';
+import FamilyList from '@/components/FamilyList';
 
 export default function MorePage() {
   const { ready, device, settings, updateSettings, serverState, sync, api, deleteEverything } = useApp();
@@ -64,6 +65,13 @@ export default function MorePage() {
 
       <Link href="/share" className="btn btn-primary btn-block" style={{ textAlign: 'center', textDecoration: 'none', paddingTop: 18 }}>
         👪 {t('more.share')}
+      </Link>
+
+      <h2>{t('family.title')}</h2>
+      <p className="muted">{t('family.lead')}</p>
+      <FamilyList showEmpty />
+      <Link href="/pair" className="btn btn-block" style={{ textAlign: 'center', textDecoration: 'none', paddingTop: 18 }}>
+        🔢 {t('family.addByCode')}
       </Link>
 
       <label htmlFor="text-size">{t('more.textSize')}</label>

@@ -1,10 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import type { Dose, Medicine } from '@/lib/client/today';
 import { localDateStr } from '@/lib/client/today';
+import { useApp } from '@/lib/client/store';
 import { useT, useLocale } from '@/lib/client/i18n';
-import { fmtTime } from '@/lib/client/fmt';
+import { fmtTime, fmtDate } from '@/lib/client/fmt';
 import HistoryLog from '@/components/HistoryLog';
 import NotifSetupCard from '@/components/NotifSetupCard';
 import MedicinesManager from '@/components/MedicinesManager';
@@ -24,6 +26,7 @@ const STATUS_ICON = { taken: '✓', missed: '✗', skipped: '—', pending: '⏳
 export default function CareView({ token }: { token: string }) {
   const t = useT();
   const locale = useLocale();
+  const { ready, device, saveFamilyLink, removeFamilyLink } = useApp();
   const [state, setState] = useState<CareState | null>(null);
   const [gone, setGone] = useState(false);
   const [days, setDays] = useState(7);
@@ -33,13 +36,17 @@ export default function CareView({ token }: { token: string }) {
       const res = await fetch(`/api/care/${token}/state?days=${days}`);
       if (res.status === 404) {
         setGone(true);
+        removeFamilyLink(token); // dead link — drop it from this phone's family list
         return;
       }
-      if (res.ok) setState(await res.json());
+      if (res.ok) {
+        setState(await res.json());
+        saveFamilyLink(token); // remember this family member on this phone
+      }
     } catch {
       // offline: keep whatever is on screen
     }
-  }, [token, days]);
+  }, [token, days, saveFamilyLink, removeFamilyLink]);
 
   useEffect(() => {
     void load();
@@ -83,6 +90,12 @@ export default function CareView({ token }: { token: string }) {
         {t('care.lead')} {t('care.cannotConfirm')}
       </p>
 
+      {ready && device && (
+        <p className="muted">
+          ✓ {t('care.savedNote')} <Link href="/more">{t('nav.more')}</Link>
+        </p>
+      )}
+
       <NotifSetupCard
         shareToken={token}
         title={t('care.alertsTitle')}
@@ -111,6 +124,29 @@ export default function CareView({ token }: { token: string }) {
           </p>
         </div>
       ))}
+
+      {state.permission === 'view' && state.medicines && state.medicines.length > 0 && (
+        <>
+          <h2>{t('care.scheduleTitle')}</h2>
+          {state.medicines.map((med) => (
+            <div className={`card dose-card ${med.is_active ? '' : 'dose-done'}`} key={med.id}>
+              <div>
+                <p className="dose-name">{med.name}</p>
+                <span className="dose-time">
+                  🕐 {med.times.map((time) => fmtTime(time, locale)).join(' · ')}
+                </span>
+                {med.note && <p className="dose-note">{med.note}</p>}
+                {med.end_date && (
+                  <p className="dose-note">
+                    {t('care.until', { date: fmtDate(med.end_date, locale) })}
+                  </p>
+                )}
+              </div>
+              {!med.is_active && <p className="status-word status-skipped">{t('meds.paused')}</p>}
+            </div>
+          ))}
+        </>
+      )}
 
       {state.permission === 'setup' && state.medicines && (
         <>

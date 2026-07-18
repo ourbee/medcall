@@ -162,6 +162,17 @@ nav.bottom-nav .nav-icon { font-size: calc(24px * var(--scale)); line-height: 1;
   user-select: all;
 }
 
+/* QR codes always sit on white, whatever the theme, or scanners struggle */
+.qr-box {
+  background: #fff;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+  width: fit-content;
+  margin: 12px auto;
+}
+.qr-box svg { display: block; }
+
 .link-box {
   word-break: break-all;
   font-size: var(--fs-small);

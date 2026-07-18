@@ -1,17 +1,23 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useT } from '@/lib/client/i18n';
 
 // The typed-code fallback: enter the six-character code, land on the same
-// caregiver view a shared link opens.
+// caregiver view a shared link opens. A scanned QR arrives as ?code=ABC123
+// and pre-fills the box — one tap left.
 export default function PairPage() {
   const t = useT();
   const router = useRouter();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const fromQr = new URLSearchParams(window.location.search).get('code');
+    if (fromQr) setCode(fromQr.toUpperCase().slice(0, 6));
+  }, []);
 
   const submit = async () => {
     setBusy(true);

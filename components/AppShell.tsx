@@ -22,9 +22,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
     if (device) void ensureSubscribed({ deviceToken: device.deviceToken });
   }, [device]);
 
-  // Caregiver pages carry their own chrome (and their own manifest).
-  const isCareView = pathname.startsWith('/c/') || pathname.startsWith('/pair');
-  const showNav = ready && device !== null && !isCareView;
+  // If this phone has its own profile, the nav stays visible everywhere — even
+  // on a family member's care page — so one person can take their own medicines
+  // AND keep an eye on a parent's. Link-only caregivers (no profile) get the
+  // bare care page, installable via its own manifest, exactly as before.
+  const showNav = ready && device !== null;
 
   const tabs = [
     { href: '/', icon: '☀️', label: t('nav.today') },

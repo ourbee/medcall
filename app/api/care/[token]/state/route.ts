@@ -23,12 +23,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
       and d.scheduled_for between now() - make_interval(days => ${days}) and now() + interval '24 hours'
     order by d.scheduled_for`;
 
-  const medicines =
-    share.permission === 'setup'
-      ? await sql`
-          select id, name, note, times, start_date::text, end_date::text, is_active, created_at
-          from medicines where profile_id = ${share.profile_id} order by created_at`
-      : null;
+  // Every caregiver sees the schedule; only 'setup' links may edit it.
+  const medicines = await sql`
+    select id, name, note, times, start_date::text, end_date::text, is_active, created_at
+    from medicines where profile_id = ${share.profile_id} order by created_at`;
 
   return NextResponse.json({
     permission: share.permission,

@@ -4,11 +4,12 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useApp } from '@/lib/client/store';
 import { useT, LOCALES, LOCALE_NAMES, type Locale } from '@/lib/client/i18n';
+import FamilyList from '@/components/FamilyList';
 
 // First run: plain-language disclaimer, the privacy position, language choice,
 // one button. No carousel, no account, no questions.
 export default function Welcome() {
-  const { createProfile, updateSettings, settings } = useApp();
+  const { createProfile, updateSettings, settings, family } = useApp();
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -64,6 +65,13 @@ export default function Welcome() {
       <Link href="/pair" className="btn btn-block" style={{ textAlign: 'center', textDecoration: 'none', paddingTop: 18 }}>
         {t('welcome.haveCode')}
       </Link>
+
+      {family.length > 0 && (
+        <>
+          <h2>{t('family.title')}</h2>
+          <FamilyList />
+        </>
+      )}
     </div>
   );
 }

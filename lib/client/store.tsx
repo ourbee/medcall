@@ -21,6 +21,10 @@ export type Device = {
 
 export type Settings = { locale: Locale; textScale: 'normal' | 'large' | 'xlarge' };
 
+// A family member this device follows (the token opens their care view).
+// Lives only in this phone's storage — the server never links the two profiles.
+export type FamilyLink = { token: string; label: string | null; addedAt: string };
+
 export type ServerState = {
   timezone: string;
   locale: string;
@@ -38,7 +42,13 @@ type QueueItem = {
   at: string;
 };
 
-const KEYS = { device: 'mc.device', settings: 'mc.settings', state: 'mc.state', queue: 'mc.queue' };
+const KEYS = {
+  device: 'mc.device',
+  settings: 'mc.settings',
+  state: 'mc.state',
+  queue: 'mc.queue',
+  family: 'mc.family',
+};
 
 function readLS<T>(key: string): T | null {
   try {
@@ -62,6 +72,10 @@ type AppContextType = {
   settings: Settings;
   serverState: ServerState | null;
   online: boolean;
+  family: FamilyLink[];
+  saveFamilyLink: (token: string, label?: string | null) => void;
+  renameFamilyLink: (token: string, label: string | null) => void;
+  removeFamilyLink: (token: string) => void;
   api: (path: string, init?: RequestInit) => Promise<Response>;
   createProfile: (locale: Locale) => Promise<boolean>;
   sync: (days?: number) => Promise<ServerState | null>;
@@ -87,6 +101,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>({ locale: 'en', textScale: 'normal' });
   const [serverState, setServerState] = useState<ServerState | null>(null);
   const [online, setOnline] = useState(true);
+  const [family, setFamily] = useState<FamilyLink[]>([]);
   const deviceRef = useRef<Device | null>(null);
   deviceRef.current = device;
 
@@ -95,6 +110,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const savedSettings = readLS<Settings>(KEYS.settings);
     if (savedSettings && LOCALES.includes(savedSettings.locale)) setSettings(savedSettings);
     setServerState(readLS<ServerState>(KEYS.state));
+    setFamily(readLS<FamilyLink[]>(KEYS.family) ?? []);
     setOnline(navigator.onLine);
     setReady(true);
     const up = () => setOnline(true);
@@ -238,6 +254,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [flushQueue]
   );
 
+  const saveFamilyLink = useCallback((token: string, label?: string | null) => {
+    setFamily((prev) => {
+      if (prev.some((f) => f.token === token)) return prev;
+      const next = [...prev, { token, label: label ?? null, addedAt: new Date().toISOString() }];
+      writeLS(KEYS.family, next);
+      return next;
+    });
+  }, []);
+
+  const renameFamilyLink = useCallback((token: string, label: string | null) => {
+    setFamily((prev) => {
+      const next = prev.map((f) => (f.token === token ? { ...f, label } : f));
+      writeLS(KEYS.family, next);
+      return next;
+    });
+  }, []);
+
+  const removeFamilyLink = useCallback((token: string) => {
+    setFamily((prev) => {
+      const next = prev.filter((f) => f.token !== token);
+      writeLS(KEYS.family, next);
+      return next;
+    });
+  }, []);
+
   const updateSettings = useCallback((patch: Partial<Settings>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
@@ -277,6 +318,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         settings,
         serverState,
         online,
+        family,
+        saveFamilyLink,
+        renameFamilyLink,
+        removeFamilyLink,
         api,
         createProfile,
         sync,

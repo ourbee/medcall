@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useApp } from '@/lib/client/store';
 import { useT, useLocale } from '@/lib/client/i18n';
 import { fmtDateTime } from '@/lib/client/fmt';
@@ -27,6 +28,7 @@ export default function SharePage() {
   const [copied, setCopied] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null);
   const [pairingCode, setPairingCode] = useState<string | null>(null);
+  const [qrFor, setQrFor] = useState<string | null>(null);
 
   const loadLinks = useCallback(async () => {
     try {
@@ -114,6 +116,12 @@ export default function SharePage() {
         <div className="card card-notice stack">
           <p style={{ margin: 0, fontWeight: 700 }}>{t('share.linkReady')}</p>
           <p className="link-box">{newLink}</p>
+          <div className="qr-box">
+            <QRCodeSVG value={newLink} size={200} level="M" />
+          </div>
+          <p className="muted" style={{ margin: 0 }}>
+            📷 {t('share.qrHint')}
+          </p>
           <button className="btn-primary btn-block" onClick={() => shareLink(newLink)}>
             📤 {t('share.shareButton')}
           </button>
@@ -151,6 +159,22 @@ export default function SharePage() {
               <button className="btn-block" onClick={() => shareLink(`${origin}/c/${link.token}`)}>
                 📤 {t('share.shareButton')}
               </button>
+              <button
+                className="btn-block"
+                onClick={() => setQrFor(qrFor === link.id ? null : link.id)}
+              >
+                🔳 {qrFor === link.id ? t('share.hideQr') : t('share.showQr')}
+              </button>
+              {qrFor === link.id && (
+                <>
+                  <div className="qr-box">
+                    <QRCodeSVG value={`${origin}/c/${link.token}`} size={200} level="M" />
+                  </div>
+                  <p className="muted" style={{ margin: 0 }}>
+                    📷 {t('share.qrHint')}
+                  </p>
+                </>
+              )}
               {confirmRevoke === link.id ? (
                 <button className="btn-danger-solid btn-block" onClick={() => revoke(link.id)}>
                   ⛔ {t('share.revokeConfirm')}
@@ -170,6 +194,16 @@ export default function SharePage() {
       <p className="code-display" aria-label={t('share.codeTitle')}>
         {pairingCode ?? '······'}
       </p>
+      {pairingCode && (
+        <>
+          <div className="qr-box">
+            <QRCodeSVG value={`${origin}/pair?code=${pairingCode}`} size={200} level="M" />
+          </div>
+          <p className="muted" style={{ margin: 0 }}>
+            📷 {t('share.codeQrHint')}
+          </p>
+        </>
+      )}
       <button className="btn-quiet btn-block" onClick={regenerate}>
         🔄 {t('share.regenerate')}
       </button>
