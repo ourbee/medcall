@@ -184,7 +184,6 @@
   "help.links2": "A link works until you revoke it under Share → Manage links.",
   "help.links3": "Family members get one alert if a dose is still not taken an hour after it was due. They can never mark a dose as taken.",
   "help.disclaimerTitle": "Important",
-  "help.openSource": "MedCall is free and open source (MIT licence).",
 
   "common.loading": "Loading…",
   "common.error": "Something went wrong. Please try again.",

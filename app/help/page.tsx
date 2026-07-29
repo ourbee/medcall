@@ -33,7 +33,6 @@ export default function HelpPage() {
 
       <h2>⚠️ {t('help.disclaimerTitle')}</h2>
       <p>{t('welcome.disclaimer')}</p>
-      <p className="muted">{t('help.openSource')}</p>
     </div>
   );
 }
