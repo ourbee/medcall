@@ -1,3 +1,8 @@
+/*
+ * Copyright © 2026 Ritwik Balo. All rights reserved.
+ * https://github.com/ourbee
+ */
+
 import { randomBytes } from 'crypto';
 
 // No O/0/I/1/L — a code read out over the phone must be unambiguous.

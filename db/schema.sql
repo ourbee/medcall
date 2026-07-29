@@ -1,3 +1,6 @@
+-- Copyright © 2026 Ritwik Balo. All rights reserved.
+-- https://github.com/ourbee
+
 -- MedCall database schema
 -- Run this once in the Supabase SQL Editor (Dashboard → SQL Editor → New query → paste → Run).
 

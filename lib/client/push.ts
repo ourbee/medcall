@@ -1,3 +1,8 @@
+/*
+ * Copyright © 2026 Ritwik Balo. All rights reserved.
+ * https://github.com/ourbee
+ */
+
 'use client';
 
 // Push subscription plumbing, shared by the patient app and the caregiver view.

@@ -1,3 +1,8 @@
+/*
+ * Copyright © 2026 Ritwik Balo. All rights reserved.
+ * https://github.com/ourbee
+ */
+
 /* MedCall — accessibility-first styles.
    Hard rules: body text >= 18px, medicine names >= 28px, tap targets >= 64px,
    contrast >= 7:1, state never shown by colour alone, no animation. */
@@ -144,7 +149,27 @@ nav.bottom-nav .nav-icon { font-size: calc(24px * var(--scale)); line-height: 1;
   text-align: center;
   color: var(--muted);
   font-size: var(--fs-small);
-  margin: 40px 0 8px;
+  margin: 40px 0 4px;
+}
+
+.footer-credit a {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.footer-credit a:hover,
+.footer-credit a:focus-visible {
+  text-decoration-thickness: 2px;
+  opacity: 0.8;
+}
+
+.footer-copyright {
+  text-align: center;
+  color: var(--muted);
+  font-size: calc(var(--fs-small) * 0.9);
+  opacity: 0.8;
+  margin: 0 0 8px;
 }
 
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }

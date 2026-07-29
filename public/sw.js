@@ -1,3 +1,8 @@
+/*
+ * Copyright © 2026 Ritwik Balo. All rights reserved.
+ * https://github.com/ourbee
+ */
+
 /* MedCall service worker: push notifications + offline shell. */
 
 const CACHE = 'medcall-v1';

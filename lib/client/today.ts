@@ -1,3 +1,8 @@
+/*
+ * Copyright © 2026 Ritwik Balo. All rights reserved.
+ * https://github.com/ourbee
+ */
+
 // Pure helpers for building the Today list. No browser APIs, so they are
 // directly unit-testable.
 

@@ -1,3 +1,8 @@
+/*
+ * Copyright © 2026 Ritwik Balo. All rights reserved.
+ * https://github.com/ourbee
+ */
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { localTimeLabel } from '../lib/notifText.ts';

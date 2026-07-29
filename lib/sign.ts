@@ -1,3 +1,8 @@
+/*
+ * Copyright © 2026 Ritwik Balo. All rights reserved.
+ * https://github.com/ourbee
+ */
+
 import { createHmac, timingSafeEqual } from 'crypto';
 
 // A dose-action signature lets the service worker confirm a dose straight from

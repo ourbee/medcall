@@ -1,3 +1,8 @@
+/*
+ * Copyright © 2026 Ritwik Balo. All rights reserved.
+ * https://github.com/ourbee
+ */
+
 // Server-side notification wording, localised by the profile's saved locale.
 // Kept separate from the client i18n JSON because pushes are composed on the server.
 

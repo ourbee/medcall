@@ -1,3 +1,8 @@
+/*
+ * Copyright © 2026 Ritwik Balo. All rights reserved.
+ * https://github.com/ourbee
+ */
+
 import { sql } from './db';
 import { sendPush, SubRow } from './push';
 import { doseSig } from './sign';

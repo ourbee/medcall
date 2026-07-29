@@ -1,3 +1,8 @@
+/*
+ * Copyright © 2026 Ritwik Balo. All rights reserved.
+ * https://github.com/ourbee
+ */
+
 'use client';
 
 import { useEffect, type ReactNode } from 'react';
@@ -39,7 +44,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
     <>
       <main className="app-main">
         {children}
-        <p className="footer-credit">{t('credit')}</p>
+        <p className="footer-credit">
+          {t('credit')}{' '}
+          <a href="https://github.com/ourbee" target="_blank" rel="noopener noreferrer">
+            Ritwik Balo
+          </a>
+        </p>
+        <p className="footer-copyright">© 2026 Ritwik Balo. All rights reserved.</p>
       </main>
       {showNav && (
         <nav className="bottom-nav" aria-label={t('appName')}>

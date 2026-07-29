@@ -1,3 +1,8 @@
+/*
+ * Copyright © 2026 Ritwik Balo. All rights reserved.
+ * https://github.com/ourbee
+ */
+
 // All timing knobs for the nag engine live here, in one place.
 
 // How long between repeated reminders for an unconfirmed dose.
