@@ -32,6 +32,8 @@
   "today.skipped": "Skipped",
   "today.pending": "Not yet taken",
   "today.markTaken": "Taken",
+  "today.didTake": "I did take this",
+  "today.yesterday": "Yesterday",
   "today.undo": "Undo",
   "today.skip": "Skip this dose",
   "today.offlineNote": "Offline — your taps are saved and will sync when you are back online.",

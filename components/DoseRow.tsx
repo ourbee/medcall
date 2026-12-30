@@ -33,7 +33,10 @@ export default function DoseRow({
     <div className={`card dose-card ${open ? '' : 'dose-done'}`}>
       <div>
         <p className="dose-name">{item.name}</p>
-        <span className="dose-time">🕐 {fmtTime(item.time, locale)}</span>
+        <span className="dose-time">
+          🕐 {item.isYesterday ? `${t('today.yesterday')}, ` : ''}
+          {fmtTime(item.time, locale)}
+        </span>
         {item.note ? <p className="dose-note">{item.note}</p> : null}
       </div>
 
@@ -62,6 +65,13 @@ export default function DoseRow({
             {t('today.skip')}
           </button>
         </>
+      )}
+
+      {/* Asks about the past on purpose: it must not read as "take it now". */}
+      {!readOnly && item.status === 'missed' && !showUndo && (
+        <button className="btn-block" onClick={() => onAction?.('taken')}>
+          ✓ {t('today.didTake')}
+        </button>
       )}
 
       {!readOnly && !open && showUndo && (

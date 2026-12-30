@@ -37,8 +37,8 @@ export default function TodayPage() {
   };
 
   const items = useMemo(
-    () => buildToday(serverState?.medicines ?? [], serverState?.doses ?? [], now),
-    [serverState, now]
+    () => buildToday(serverState?.medicines ?? [], serverState?.doses ?? [], now, undoFor),
+    [serverState, now, undoFor]
   );
   const { due, upcoming, closed } = useMemo(() => splitToday(items), [items]);
 

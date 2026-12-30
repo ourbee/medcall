@@ -37,7 +37,12 @@ export type TodayItem = {
   status: Dose['status'];
   takenAt: string | null;
   isDue: boolean;
+  isYesterday: boolean; // carried over midnight, see CARRY_OVER_HOURS
 };
+
+// Midnight does not answer a dose. One from late yesterday stays on Today for
+// this long, so a 23:30 tablet can still be confirmed at 00:10 or the next morning.
+export const CARRY_OVER_HOURS = 12;
 
 function pad(n: number): string {
   return String(n).padStart(2, '0');
@@ -53,14 +58,42 @@ export function localHHMM(d: Date): string {
 
 // The device's own local day is the display truth. The server materialises
 // doses in the profile's timezone; on the same phone the two agree.
-export function buildToday(medicines: Medicine[], doses: Dose[], now: Date): TodayItem[] {
+// keepKey: an item just acted on, kept in the list while its Undo is showing.
+export function buildToday(
+  medicines: Medicine[],
+  doses: Dose[],
+  now: Date,
+  keepKey: string | null = null
+): TodayItem[] {
   const today = localDateStr(now);
+  const carriedOver: TodayItem[] = [];
 
   // Server dose rows for today, matched by medicine + local wall-clock slot.
   const doseBySlot = new Map<string, Dose>();
   for (const dose of doses) {
     const when = new Date(dose.scheduled_for);
-    if (localDateStr(when) !== today) continue;
+    if (localDateStr(when) !== today) {
+      const age = now.getTime() - when.getTime();
+      if (age <= 0 || age > CARRY_OVER_HOURS * 3600_000) continue;
+      const key = `dose-${dose.id}`;
+      const unanswered = dose.status === 'pending' || dose.status === 'missed';
+      const answeredToday = dose.taken_at !== null && localDateStr(new Date(dose.taken_at)) === today;
+      if (!unanswered && !answeredToday && key !== keepKey) continue;
+      carriedOver.push({
+        key, // never the slot key: tonight's dose at the same time uses that
+        medicineId: dose.medicine_id,
+        doseId: dose.id,
+        name: dose.name,
+        note: dose.note,
+        time: localHHMM(when),
+        scheduledForIso: dose.scheduled_for,
+        status: dose.status,
+        takenAt: dose.taken_at,
+        isDue: true,
+        isYesterday: true,
+      });
+      continue;
+    }
     doseBySlot.set(`${dose.medicine_id}|${localHHMM(when)}`, dose);
   }
 
@@ -90,6 +123,7 @@ export function buildToday(medicines: Medicine[], doses: Dose[], now: Date): Tod
         status: dose?.status ?? 'pending',
         takenAt: dose?.taken_at ?? null,
         isDue: scheduled.getTime() <= now.getTime(),
+        isYesterday: false,
       });
     }
   }
@@ -109,11 +143,13 @@ export function buildToday(medicines: Medicine[], doses: Dose[], now: Date): Tod
       status: dose.status,
       takenAt: dose.taken_at,
       isDue: when.getTime() <= now.getTime(),
+      isYesterday: false,
     });
   }
 
-  items.sort((a, b) => (a.time === b.time ? a.name.localeCompare(b.name) : a.time < b.time ? -1 : 1));
-  return items;
+  const byTime = (a: TodayItem, b: TodayItem) =>
+    a.time === b.time ? a.name.localeCompare(b.name) : a.time < b.time ? -1 : 1;
+  return [...carriedOver.sort(byTime), ...items.sort(byTime)];
 }
 
 // Open items first (due, then upcoming), confirmed/closed items at the bottom.

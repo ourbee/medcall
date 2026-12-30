@@ -120,3 +120,55 @@ test('a dose row for a time no longer on the schedule still shows', () => {
   assert.ok(items.some((i) => i.doseId === 'd-edited' && i.status === 'taken'));
   assert.ok(items.some((i) => i.time === '20:00' && i.status === 'pending'));
 });
+
+const at = (base: Date, dayOffset: number, h: number, m: number) => {
+  const d = new Date(base);
+  d.setDate(d.getDate() + dayOffset);
+  d.setHours(h, m, 0, 0);
+  return d;
+};
+const lateDose = (now: Date, over: Partial<Dose> = {}): Dose => ({
+  id: 'd-late',
+  medicine_id: 'm1',
+  scheduled_for: at(now, -1, 23, 30).toISOString(),
+  status: 'pending',
+  taken_at: null,
+  name: 'Ecosprin',
+  note: null,
+  ...over,
+});
+
+test('an unanswered 23:30 dose is still due after midnight', () => {
+  const now = at(new Date(), 0, 0, 10);
+  const items = buildToday([med({ times: ['23:30'] })], [lateDose(now)], now);
+  const { due, upcoming } = splitToday(items);
+  assert.deepEqual(due.map((i) => [i.doseId, i.isYesterday]), [['d-late', true]]);
+  assert.deepEqual(upcoming.map((i) => [i.time, i.isYesterday]), [['23:30', false]]); // tonight's own dose
+  assert.equal(new Set(items.map((i) => i.key)).size, 2);
+});
+
+test('last night\'s missed dose shows in the morning, then drops off', () => {
+  const now = at(new Date(), 0, 8, 0);
+  const doses = [lateDose(now, { status: 'missed' })];
+  const { closed } = splitToday(buildToday([med({ times: ['23:30'] })], doses, now));
+  assert.deepEqual(closed.map((i) => i.doseId), ['d-late']);
+  const later = at(new Date(), 0, 12, 0);
+  assert.equal(buildToday([med({ times: ['23:30'] })], doses, later).length, 1);
+});
+
+test('a dose answered before midnight does not come back; one answered after does', () => {
+  const now = at(new Date(), 0, 0, 10);
+  const m = [med({ times: ['23:30'] })];
+  const before = lateDose(now, { status: 'taken', taken_at: at(now, -1, 23, 35).toISOString() });
+  assert.equal(buildToday(m, [before], now).length, 1);
+  const after = lateDose(now, { status: 'taken', taken_at: at(now, 0, 0, 5).toISOString() });
+  assert.equal(buildToday(m, [after], now).length, 2);
+});
+
+test('a carried-over dose that was just skipped stays while Undo is showing', () => {
+  const now = at(new Date(), 0, 0, 10);
+  const m = [med({ times: ['23:30'] })];
+  const doses = [lateDose(now, { status: 'skipped' })];
+  assert.equal(buildToday(m, doses, now).length, 1);
+  assert.equal(buildToday(m, doses, now, 'dose-d-late').length, 2);
+});
