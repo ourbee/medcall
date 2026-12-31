@@ -71,6 +71,45 @@ export async function ensureSubscribed(auth: { deviceToken?: string; shareToken?
   }
 }
 
+// Every person this phone is about: its owner, and each parent it follows.
+export async function subscribeAll(deviceToken: string | undefined, shareTokens: string[]): Promise<void> {
+  if (deviceToken) await ensureSubscribed({ deviceToken });
+  for (const shareToken of shareTokens) await ensureSubscribed({ shareToken });
+}
+
+async function currentSubscription(): Promise<PushSubscription | null> {
+  if (!pushSupported()) return null;
+  const reg = await navigator.serviceWorker.getRegistration();
+  return (await reg?.pushManager.getSubscription()) ?? null;
+}
+
+// Stop alerts about one person; reminders and other people are untouched.
+export async function unfollow(shareToken: string): Promise<void> {
+  try {
+    const sub = await currentSubscription();
+    if (!sub) return;
+    await fetch('/api/subscribe', {
+      method: 'DELETE',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ shareToken, endpoint: sub.endpoint }),
+    });
+  } catch {
+    // offline
+  }
+}
+
+// Stop everything on this phone.
+export async function dropSubscription(): Promise<void> {
+  try {
+    await (await currentSubscription())?.unsubscribe();
+  } catch {
+    // nothing to undo
+  }
+}
+
+// Fired when permission is granted, so AppShell signs up for everyone at once.
+export const NOTIF_GRANTED = 'medcall:notif-granted';
+
 export async function requestAndSubscribe(auth: {
   deviceToken?: string;
   shareToken?: string;
@@ -78,5 +117,7 @@ export async function requestAndSubscribe(auth: {
   if (!pushSupported()) return 'unsupported';
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return 'denied';
-  return (await ensureSubscribed(auth)) ? 'granted' : 'failed';
+  const ok = await ensureSubscribed(auth);
+  window.dispatchEvent(new Event(NOTIF_GRANTED));
+  return ok ? 'granted' : 'failed';
 }

@@ -10,7 +10,7 @@ import { verifyDoseSig } from '@/lib/sign';
 
 export const dynamic = 'force-dynamic';
 
-const ACTIONS = ['taken', 'undo', 'skip', 'snooze'] as const;
+const ACTIONS = ['taken', 'undo', 'skip', 'snooze', 'delivered'] as const;
 type Action = (typeof ACTIONS)[number];
 
 // Records what happened to one dose.
@@ -71,6 +71,11 @@ export async function POST(req: NextRequest) {
     rows = await sql`
       update doses set status = 'pending', taken_at = null, last_nag_at = now()
       where id = ${doseId} and status in ('taken', 'skipped') ${ownerGuard} returning id`;
+  } else if (action === 'delivered') {
+    // The phone reporting that it has just displayed the reminder.
+    rows = await sql`
+      update doses set delivered_at = now()
+      where id = ${doseId} ${ownerGuard} returning id`;
   } else {
     // snooze: quiet for one nag interval from this moment.
     rows = await sql`

@@ -115,6 +115,15 @@ ever being paused for inactivity.
 
 ---
 
+## Updating to a newer version
+
+Do this **before** the new code goes live, or reminders will stop until it is done:
+Supabase → **SQL Editor** → **New query** → paste everything from
+`db/migrations/002-reliable-alerts.sql` → **Run**. It keeps all existing data and is
+safe to run twice. (A brand-new setup using `db/schema.sql` does not need it.)
+
+---
+
 ## If something misbehaves
 
 - **No notification arrived (Android):** check cron-job.org History shows 200s;

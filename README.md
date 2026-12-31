@@ -47,7 +47,8 @@ All nag timings live in [lib/config.ts](lib/config.ts):
 
 - No name, email, phone number, or password is ever collected.
 - A profile is an anonymous random ID; the device holds a secret bearer token.
-- The server stores only medicine names, times, and dose outcomes.
+- The server stores only medicine names, times, when a reminder was shown, and dose outcomes.
+- Names given to family members ("Maa") stay on the phone that typed them.
 - **Delete everything** wipes the server record (including every share link and push
   subscription, via cascade) and local storage, permanently.
 - A caregiver link is a secret: anyone holding it can read the log. Send it only to
@@ -70,6 +71,12 @@ All nag timings live in [lib/config.ts](lib/config.ts):
 5. Open the deployed URL on a phone, add it to the Home Screen, and add a medicine.
 
 A click-by-click version of these steps is in [SETUP-GUIDE.md](SETUP-GUIDE.md).
+
+### Updating an existing copy
+
+Run any new file in [db/migrations](db/migrations) in the Supabase SQL Editor **before**
+deploying the new code. `002-reliable-alerts.sql` is needed for any database created
+before it was added.
 
 ### Local development
 

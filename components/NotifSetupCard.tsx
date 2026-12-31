@@ -28,6 +28,7 @@ export default function NotifSetupCard({
 }) {
   const t = useT();
   const [phase, setPhase] = useState<Phase>('hidden');
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!pushSupported()) {
@@ -41,9 +42,11 @@ export default function NotifSetupCard({
   }, []);
 
   const enable = async () => {
+    setFailed(false);
     const result = await requestAndSubscribe({ deviceToken, shareToken });
     if (result === 'granted') setPhase('on');
     else if (result === 'denied') setPhase('blocked');
+    else setFailed(true);
   };
 
   if (phase === 'hidden' || phase === 'on') return null;
@@ -74,6 +77,7 @@ export default function NotifSetupCard({
     <div className="card card-notice">
       <h2 style={{ marginTop: 0 }}>{title ?? t('notif.enableTitle')}</h2>
       <p>{body ?? t('notif.enableBody')}</p>
+      {failed && <p className="status-word status-missed">⚠️ {t('common.error')}</p>}
       <button className="btn-primary btn-block" onClick={enable}>
         🔔 {buttonLabel ?? t('notif.enableButton')}
       </button>

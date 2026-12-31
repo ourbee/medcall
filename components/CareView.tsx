@@ -11,13 +11,17 @@ import type { Dose, Medicine } from '@/lib/client/today';
 import { localDateStr } from '@/lib/client/today';
 import { useApp } from '@/lib/client/store';
 import { useT, useLocale } from '@/lib/client/i18n';
-import { fmtTime, fmtDate } from '@/lib/client/fmt';
+import { fmtTime, fmtDate, fmtDateTime } from '@/lib/client/fmt';
 import HistoryLog from '@/components/HistoryLog';
 import NotifSetupCard from '@/components/NotifSetupCard';
 import MedicinesManager from '@/components/MedicinesManager';
 import type { MedicinePayload } from '@/components/MedicineForm';
 
 type CareState = {
+  reminders?: {
+    status: 'stopped' | 'off' | 'unconfirmed' | 'not-reaching' | 'ok';
+    lastDeliveredAt: string | null;
+  };
   permission: 'view' | 'setup';
   timezone: string;
   doses: Dose[];
@@ -31,7 +35,9 @@ const STATUS_ICON = { taken: '✓', missed: '✗', skipped: '—', pending: '⏳
 export default function CareView({ token }: { token: string }) {
   const t = useT();
   const locale = useLocale();
-  const { ready, device, saveFamilyLink, removeFamilyLink } = useApp();
+  const { ready, device, family, saveFamilyLink, renameFamilyLink, removeFamilyLink } = useApp();
+  const member = family.find((f) => f.token === token);
+  const [nameDraft, setNameDraft] = useState('');
   const [state, setState] = useState<CareState | null>(null);
   const [gone, setGone] = useState(false);
   const [days, setDays] = useState(7);
@@ -90,7 +96,7 @@ export default function CareView({ token }: { token: string }) {
 
   return (
     <div className="stack">
-      <h1>👪 {t('care.title')}</h1>
+      <h1>👪 {member?.label || t('care.title')}</h1>
       <p className="muted">
         {t('care.lead')} {t('care.cannotConfirm')}
       </p>
@@ -107,6 +113,52 @@ export default function CareView({ token }: { token: string }) {
         body={t('care.alertsBody')}
         buttonLabel={t('care.alertsButton')}
       />
+
+      {member && !member.label && (
+        <div className="card card-notice stack">
+          <label htmlFor="care-name" style={{ marginTop: 0 }}>
+            {t('care.nameAsk')}
+          </label>
+          <input
+            id="care-name"
+            type="text"
+            value={nameDraft}
+            placeholder={t('family.namePlaceholder')}
+            onChange={(e) => setNameDraft(e.target.value)}
+          />
+          <p className="muted">{t('care.nameWhy')}</p>
+          <button
+            className="btn-primary btn-block"
+            disabled={!nameDraft.trim()}
+            onClick={() => renameFamilyLink(token, nameDraft.trim())}
+          >
+            {t('family.saveName')}
+          </button>
+        </div>
+      )}
+
+      {state.reminders && (
+        <div className={`card ${state.reminders.status === 'ok' ? '' : 'card-notice'}`}>
+          <p
+            className={`status-word ${
+              state.reminders.status === 'ok'
+                ? 'status-taken'
+                : state.reminders.status === 'unconfirmed'
+                  ? 'status-pending'
+                  : 'status-missed'
+            }`}
+            style={{ margin: 0 }}
+          >
+            {state.reminders.status === 'ok' ? '✓' : state.reminders.status === 'unconfirmed' ? '⏳' : '⚠️'}{' '}
+            {t(`care.reminders.${state.reminders.status}`)}
+          </p>
+          {state.reminders.lastDeliveredAt && (
+            <p className="muted" style={{ margin: '8px 0 0' }}>
+              {t('care.reminders.last', { time: fmtDateTime(state.reminders.lastDeliveredAt, locale) })}
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="card card-notice">
         <p style={{ margin: 0 }}>📱 {t('care.installHint')}</p>

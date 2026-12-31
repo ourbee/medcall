@@ -7,7 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { profileFromRequest } from '@/lib/auth';
 import { parseMedicine } from '@/lib/validate';
-import { materialiseDoses } from '@/lib/engine';
+import { materialiseDoses, removeMedicine } from '@/lib/engine';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +24,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     update medicines
     set name = ${med.name}, note = ${med.note}, times = ${med.times},
         start_date = ${med.startDate}, end_date = ${med.endDate}, is_active = ${med.isActive}
-    where id = ${id} and profile_id = ${profile.id}
+    where id = ${id} and profile_id = ${profile.id} and removed_at is null
     returning id`;
   if (rows.length === 0) return NextResponse.json({ error: 'not found' }, { status: 404 });
 
@@ -39,8 +39,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   const profile = await profileFromRequest(req);
   if (!profile) return NextResponse.json({ error: 'unauthorised' }, { status: 401 });
   const { id } = await params;
-  const rows = await sql`
-    delete from medicines where id = ${id} and profile_id = ${profile.id} returning id`;
-  if (rows.length === 0) return NextResponse.json({ error: 'not found' }, { status: 404 });
+  if (!(await removeMedicine(id, profile.id))) {
+    return NextResponse.json({ error: 'not found' }, { status: 404 });
+  }
   return NextResponse.json({ ok: true });
 }
