@@ -13,8 +13,15 @@ create table if not exists profiles (
   timezone      text not null default 'Asia/Kolkata',
   locale        text not null default 'en',
   created_at    timestamptz not null default now(),
-  last_seen_at  timestamptz not null default now()
+  last_seen_at  timestamptz not null default now(),
+  -- set up by a family member, who then connects this person's phone with a start link
+  managed           boolean not null default false,
+  connected_at      timestamptz,        -- managed only: when their phone was first connected
+  start_token       text,               -- the one-time start link
+  start_expires_at  timestamptz,
+  start_used_at     timestamptz
 );
+create unique index if not exists profiles_start_token_idx on profiles(start_token);
 
 create table if not exists medicines (
   id          uuid primary key default gen_random_uuid(),

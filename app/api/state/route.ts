@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { profileFromRequest } from '@/lib/auth';
+import { materialiseDoses } from '@/lib/engine';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +17,9 @@ export async function GET(req: NextRequest) {
   if (!profile) return NextResponse.json({ error: 'unauthorised' }, { status: 401 });
 
   const days = Math.min(Math.max(parseInt(req.nextUrl.searchParams.get('days') ?? '7', 10) || 7, 1), 90);
+
+  // Usually a no-op; keeps the list complete even if the scheduler has been down.
+  await materialiseDoses(profile.id);
 
   const medicines = await sql`
     select id, name, note, times, start_date::text, end_date::text, is_active, created_at

@@ -75,6 +75,9 @@ export default function MorePage() {
       <h2>{t('family.title')}</h2>
       <p className="muted">{t('family.lead')}</p>
       <FamilyList showEmpty />
+      <Link href="/setup" className="btn btn-block" style={{ textAlign: 'center', textDecoration: 'none', paddingTop: 18 }}>
+        📱 {t('setup.open')}
+      </Link>
       <Link href="/pair" className="btn btn-block" style={{ textAlign: 'center', textDecoration: 'none', paddingTop: 18 }}>
         🔢 {t('family.addByCode')}
       </Link>

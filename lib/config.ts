@@ -31,5 +31,8 @@ export const ALERT_RETRY_MINUTES = 2;
 // push-service outage must not silently switch off someone's reminders.
 export const MAX_PUSH_FAILURES = 50;
 
+// How long a start link, sent to connect a parent's phone, stays usable.
+export const START_LINK_DAYS = 7;
+
 // The scheduler runs every minute; silence longer than this means it has stopped.
 export const HEARTBEAT_STALE_MINUTES = 10;

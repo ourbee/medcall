@@ -25,6 +25,8 @@ export type Device = {
   pairingCode: string;
   profileId: string;
   timezone: string;
+  managed?: boolean; // set up by family: shows the one-screen view
+  startToken?: string; // the start link that connected this phone
 };
 
 export type Settings = { locale: Locale; textScale: 'normal' | 'large' | 'xlarge' };
@@ -48,6 +50,7 @@ const KEYS = {
   state: 'mc.state',
   queue: 'mc.queue',
   family: 'mc.family',
+  start: 'mc.start',
 };
 
 function readLS<T>(key: string): T | null {
@@ -66,6 +69,18 @@ function writeLS(key: string, value: unknown) {
   }
 }
 
+// 32 letters and digits, evenly random, as the server expects of a device token.
+function randomToken(): string {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  let out = '';
+  while (out.length < 32) {
+    for (const b of crypto.getRandomValues(new Uint8Array(64))) {
+      if (b < 248 && out.length < 32) out += alphabet[b % 62];
+    }
+  }
+  return out;
+}
+
 type AppContextType = {
   ready: boolean;
   device: Device | null;
@@ -78,6 +93,8 @@ type AppContextType = {
   removeFamilyLink: (token: string) => void;
   api: (path: string, init?: RequestInit) => Promise<Response>;
   createProfile: (locale: Locale) => Promise<boolean>;
+  claimStart: (startToken: string) => Promise<'ok' | 'used' | 'offline'>;
+  disconnected: boolean; // another phone has taken this one's place
   sync: (days?: number) => Promise<ServerState | null>;
   doseAction: (
     action: QueueItem['action'],
@@ -101,6 +118,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>({ locale: 'en', textScale: 'normal' });
   const [serverState, setServerState] = useState<ServerState | null>(null);
   const [online, setOnline] = useState(true);
+  const [disconnected, setDisconnected] = useState(false);
   const [family, setFamily] = useState<FamilyLink[]>([]);
   const deviceRef = useRef<Device | null>(null);
   deviceRef.current = device;
@@ -199,6 +217,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const askedAt = new Date().toISOString();
       try {
         const res = await api(`/api/state?days=${days}`);
+        setDisconnected(res.status === 401);
         if (!res.ok) return null;
         const data = await res.json();
         // Taps still waiting, or made while this answer was on its way, outrank it.
@@ -247,6 +266,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     []
   );
+
+  // Connects this phone with a one-time start link. The secret token is saved
+  // before it is sent, so a lost reply is cured by simply tapping Start again.
+  const claimStart = useCallback(async (startToken: string): Promise<'ok' | 'used' | 'offline'> => {
+    const saved = readLS<{ startToken: string; deviceToken: string }>(KEYS.start);
+    const deviceToken = saved?.startToken === startToken ? saved.deviceToken : randomToken();
+    writeLS(KEYS.start, { startToken, deviceToken });
+    try {
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const res = await fetch('/api/start', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ startToken, deviceToken, timezone }),
+      });
+      if (res.status === 404 || res.status === 410) return 'used';
+      if (!res.ok) return 'offline';
+      const data = await res.json();
+      writeLS(KEYS.device, {
+        deviceToken,
+        pairingCode: data.pairingCode,
+        profileId: data.profileId,
+        timezone: data.timezone,
+        managed: true,
+        startToken,
+      } satisfies Device);
+      return 'ok';
+    } catch {
+      return 'offline';
+    }
+  }, []);
 
   // Optimistic: the UI changes instantly; the tap is queued and synced.
   const doseAction = useCallback(
@@ -359,6 +408,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         removeFamilyLink,
         api,
         createProfile,
+        claimStart,
+        disconnected,
         sync,
         doseAction,
         updateSettings,

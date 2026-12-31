@@ -67,6 +67,10 @@ export default function Welcome() {
         {busy ? t('welcome.starting') : t('welcome.start')}
       </button>
 
+      <Link href="/setup" className="btn btn-block" style={{ textAlign: 'center', textDecoration: 'none', paddingTop: 18 }}>
+        📱 {t('setup.open')}
+      </Link>
+
       <Link href="/pair" className="btn btn-block" style={{ textAlign: 'center', textDecoration: 'none', paddingTop: 18 }}>
         {t('welcome.haveCode')}
       </Link>

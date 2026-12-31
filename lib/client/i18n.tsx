@@ -9,10 +9,9 @@ import { createContext, useContext } from 'react';
 import en from '@/messages/en.json';
 import hi from '@/messages/hi.json';
 import bn from '@/messages/bn.json';
+import type { Locale } from './locales';
 
-export const LOCALES = ['en', 'hi', 'bn'] as const;
-export type Locale = (typeof LOCALES)[number];
-export const LOCALE_NAMES: Record<Locale, string> = { en: 'English', hi: 'हिन्दी', bn: 'বাংলা' };
+export { LOCALES, LOCALE_NAMES, type Locale } from './locales';
 
 const MESSAGES: Record<Locale, Record<string, string>> = { en, hi, bn };
 

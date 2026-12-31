@@ -35,6 +35,8 @@ export async function materialiseDoses(profileId?: string): Promise<number> {
       ((now() at time zone p.timezone)::date + 1)
     ) as d(day)
     where m.is_active and m.removed_at is null
+      -- no doses, so no false missed-dose alerts, until a managed person's phone is connected
+      and (not p.managed or p.connected_at is not null)
       and (${profileId ?? null}::uuid is null or m.profile_id = ${profileId ?? null}::uuid)
       and d.day >= m.start_date
       and (m.end_date is null or d.day <= m.end_date)
