@@ -19,8 +19,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
 
   const days = Math.min(Math.max(parseInt(req.nextUrl.searchParams.get('days') ?? '7', 10) || 7, 1), 90);
 
-  const [profile] = await sql<{ timezone: string; locale: string }[]>`
-    select timezone, locale from profiles where id = ${share.profile_id}`;
+  const [profile] = await sql<
+    { timezone: string; locale: string; managed: boolean; connected: boolean; start_token: string | null }[]
+  >`
+    select timezone, locale, managed, connected_at is not null as connected,
+           case when start_used_at is null and start_expires_at > now() then start_token end as start_token
+    from profiles where id = ${share.profile_id}`;
 
   const doses = await sql`
     select d.id, d.medicine_id, d.scheduled_for, d.status, d.taken_at, m.name, m.note
@@ -34,7 +38,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
     select id, name, note, times, start_date::text, end_date::text, is_active, created_at
     from medicines where profile_id = ${share.profile_id} and removed_at is null order by created_at`;
 
-  const [health] = await sql<HealthRow[]>`
+  const [health] = await sql<Omit<HealthRow, 'waiting'>[]>`
     select
       (select last_tick_at from engine_heartbeat where id = 1) as last_tick_at,
       (select count(*)::int from push_subscriptions
@@ -45,8 +49,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
           and scheduled_for <= now() - interval '10 minutes') as last_due_at`;
 
   return NextResponse.json({
-    reminders: { status: reminderHealth(health, new Date()), lastDeliveredAt: health.last_delivered_at },
+    reminders: { status: reminderHealth({ ...health, waiting: profile.managed && !profile.connected }, new Date()), lastDeliveredAt: health.last_delivered_at },
     permission: share.permission,
+    // Only someone trusted to set up medicines may connect a phone.
+    setup:
+      share.permission === 'setup' && profile.managed
+        ? { connected: profile.connected, startToken: profile.start_token, locale: profile.locale }
+        : null,
     timezone: profile?.timezone ?? 'Asia/Kolkata',
     doses,
     medicines,

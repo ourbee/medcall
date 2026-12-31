@@ -59,11 +59,15 @@ export function localHHMM(d: Date): string {
 // The device's own local day is the display truth. The server materialises
 // doses in the profile's timezone; on the same phone the two agree.
 // keepKey: an item just acted on, kept in the list while its Undo is showing.
+// fetchedAt: when the server last answered. A slot already past by then, for which
+// it holds no dose, was never a real one: the medicine was added (or the phone
+// connected) later in the day. Showing it as due would invite a second dose.
 export function buildToday(
   medicines: Medicine[],
   doses: Dose[],
   now: Date,
-  keepKey: string | null = null
+  keepKey: string | null = null,
+  fetchedAt: string | null = null
 ): TodayItem[] {
   const today = localDateStr(now);
   const carriedOver: TodayItem[] = [];
@@ -112,6 +116,7 @@ export function buildToday(
       const slot = `${med.id}|${time}`;
       const dose = doseBySlot.get(slot);
       seen.add(slot);
+      if (!dose && fetchedAt && scheduled.getTime() < new Date(fetchedAt).getTime()) continue;
       items.push({
         key: slot,
         medicineId: med.id,

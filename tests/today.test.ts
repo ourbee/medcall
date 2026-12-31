@@ -172,3 +172,16 @@ test('a carried-over dose that was just skipped stays while Undo is showing', ()
   assert.equal(buildToday(m, doses, now).length, 1);
   assert.equal(buildToday(m, doses, now, 'dose-d-late').length, 2);
 });
+
+test('a slot that passed before the medicine existed is not shown as due', () => {
+  const now = new Date();
+  now.setHours(15, 0, 0, 0);
+  const list = (fetched: Date | null) =>
+    buildToday([med({ times: ['08:00', '20:00'] })], [], now, null, fetched && fetched.toISOString()).map((i) => i.time);
+  assert.deepEqual(list(now), ['20:00']);
+  // Offline since before 8:00: the server never got to say, so keep showing it.
+  const early = new Date(now);
+  early.setHours(7, 0, 0, 0);
+  assert.deepEqual(list(early), ['08:00', '20:00']);
+  assert.deepEqual(list(null), ['08:00', '20:00']);
+});

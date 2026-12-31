@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useApp } from '@/lib/client/store';
 import { useT } from '@/lib/client/i18n';
+import '@/lib/client/install'; // must listen before the browser offers to install
 import { NOTIF_GRANTED, registerSW, subscribeAll } from '@/lib/client/push';
 
 // Wraps every page: registers the service worker, silently repairs the push
@@ -44,7 +45,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
   // on a family member's care page — so one person can take their own medicines
   // AND keep an eye on a parent's. Link-only caregivers (no profile) get the
   // bare care page, installable via its own manifest, exactly as before.
-  const showNav = ready && device !== null;
+  // Someone set up by family gets one screen and no tabs. The tabs return only on
+  // the pages reached through the settings at the bottom of that screen.
+  const oneScreen =
+    device?.managed && (pathname === '/' || pathname.startsWith('/confirm') || pathname.startsWith('/start'));
+  const showNav = ready && device !== null && !oneScreen;
 
   const tabs = [
     { href: '/', icon: '☀️', label: t('nav.today') },

@@ -119,8 +119,9 @@ ever being paused for inactivity.
 
 Do this **before** the new code goes live, or reminders will stop until it is done:
 Supabase → **SQL Editor** → **New query** → paste everything from
-`db/migrations/002-reliable-alerts.sql` → **Run**. It keeps all existing data and is
-safe to run twice. (A brand-new setup using `db/schema.sql` does not need it.)
+the newest file in `db/migrations` that you have not run yet → **Run**. If Supabase
+asks about RLS, choose **Run and enable RLS**. These files keep all existing data and
+are safe to run twice. (A brand-new setup using `db/schema.sql` does not need it.)
 
 ---
 

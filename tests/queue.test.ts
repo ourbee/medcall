@@ -38,11 +38,12 @@ test('only a definite refusal drops a tap', () => {
 
 test('reminder health reports the worst problem first', () => {
   const now = new Date(at(30));
-  const good = { last_tick_at: new Date(at(29)), phones: 1, last_delivered_at: new Date(at(10)), last_due_at: new Date(at(10)) };
+  const good = { waiting: false, last_tick_at: new Date(at(29)), phones: 1, last_delivered_at: new Date(at(10)), last_due_at: new Date(at(10)) };
   assert.equal(reminderHealth(good, now), 'ok');
   assert.equal(reminderHealth({ ...good, last_due_at: new Date(at(15)) }, now), 'not-reaching');
   assert.equal(reminderHealth({ ...good, last_delivered_at: null }, now), 'unconfirmed');
   assert.equal(reminderHealth({ ...good, phones: 0 }, now), 'off');
   assert.equal(reminderHealth({ ...good, phones: 0, last_tick_at: new Date(at(5)) }, now), 'stopped');
   assert.equal(reminderHealth({ ...good, last_tick_at: null }, now), 'stopped');
+  assert.equal(reminderHealth({ ...good, waiting: true, phones: 0 }, now), 'waiting');
 });

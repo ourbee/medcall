@@ -19,6 +19,16 @@ No app store, no account, no email, no password.
    read that log from their own phone. They get **one** alert if a dose is still not
    taken an hour after it was due. They can never mark a dose taken.
 
+## Setting it up for a parent
+
+1. On your phone: **Set up a parent's phone**, give a name and language, add their medicines.
+2. Send them the link that appears. It works once, on one phone, within 7 days.
+3. They open it, tap **Start**, install MedCall and turn on reminders.
+
+Their phone then shows one screen with today's medicines and a **Taken** button. You manage
+the medicines from yours. Only a person set up this way can be moved to a new phone by
+family; a profile someone created for themselves can never be taken over by a link.
+
 ## Platform reality
 
 | Platform | Support |
@@ -76,7 +86,7 @@ A click-by-click version of these steps is in [SETUP-GUIDE.md](SETUP-GUIDE.md).
 
 Run any new file in [db/migrations](db/migrations) in the Supabase SQL Editor **before**
 deploying the new code. `002-reliable-alerts.sql` is needed for any database created
-before it was added.
+before it was added, and `003-family-setup.sql` likewise.
 
 ### Local development
 

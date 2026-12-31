@@ -83,9 +83,11 @@ export default function ConfirmPage({ params }: { params: Promise<{ doseId: stri
       <button className="btn-block" onClick={() => act('snooze')}>
         ⏰ {t('confirm.snooze')}
       </button>
-      <button className="btn-quiet btn-block" onClick={() => act('skip')}>
-        {t('confirm.skip')}
-      </button>
+      {!device?.managed && (
+        <button className="btn-quiet btn-block" onClick={() => act('skip')}>
+          {t('confirm.skip')}
+        </button>
+      )}
     </div>
   );
 }

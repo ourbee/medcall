@@ -14,12 +14,14 @@ import { useT, useLocale } from '@/lib/client/i18n';
 import { fmtTime, fmtDate, fmtDateTime } from '@/lib/client/fmt';
 import HistoryLog from '@/components/HistoryLog';
 import NotifSetupCard from '@/components/NotifSetupCard';
+import ConnectPhone, { type SetupState } from '@/components/ConnectPhone';
 import MedicinesManager from '@/components/MedicinesManager';
 import type { MedicinePayload } from '@/components/MedicineForm';
 
 type CareState = {
+  setup?: SetupState | null;
   reminders?: {
-    status: 'stopped' | 'off' | 'unconfirmed' | 'not-reaching' | 'ok';
+    status: 'waiting' | 'stopped' | 'off' | 'unconfirmed' | 'not-reaching' | 'ok';
     lastDeliveredAt: string | null;
   };
   permission: 'view' | 'setup';
@@ -98,7 +100,8 @@ export default function CareView({ token }: { token: string }) {
     <div className="stack">
       <h1>👪 {member?.label || t('care.title')}</h1>
       <p className="muted">
-        {t('care.lead')} {t('care.cannotConfirm')}
+        {state.permission === 'view' && `${t('care.lead')} `}
+        {t('care.cannotConfirm')}
       </p>
 
       {ready && device && (
@@ -113,6 +116,15 @@ export default function CareView({ token }: { token: string }) {
         body={t('care.alertsBody')}
         buttonLabel={t('care.alertsButton')}
       />
+
+      {state.setup && (!state.setup.connected || state.setup.startToken) && (
+        <ConnectPhone
+          shareToken={token}
+          setup={state.setup}
+          hasMedicines={(state.medicines?.length ?? 0) > 0}
+          onChange={load}
+        />
+      )}
 
       {member && !member.label && (
         <div className="card card-notice stack">
@@ -137,7 +149,7 @@ export default function CareView({ token }: { token: string }) {
         </div>
       )}
 
-      {state.reminders && (
+      {state.reminders && state.reminders.status !== 'waiting' && (
         <div className={`card ${state.reminders.status === 'ok' ? '' : 'card-notice'}`}>
           <p
             className={`status-word ${
@@ -164,8 +176,12 @@ export default function CareView({ token }: { token: string }) {
         <p style={{ margin: 0 }}>📱 {t('care.installHint')}</p>
       </div>
 
-      <h2>{t('care.todayTitle')}</h2>
-      {todayDoses.length === 0 && <p className="muted">{t('history.empty')}</p>}
+      {state.setup && !state.setup.connected ? null : (
+        <>
+          <h2>{t('care.todayTitle')}</h2>
+          {todayDoses.length === 0 && <p className="muted">{t('history.empty')}</p>}
+        </>
+      )}
       {todayDoses.map((dose) => (
         <div className={`card dose-card ${dose.status === 'pending' ? '' : 'dose-done'}`} key={dose.id}>
           <div>
@@ -222,6 +238,10 @@ export default function CareView({ token }: { token: string }) {
         {days === 7 ? t('history.show30') : t('history.show7')}
       </button>
       <HistoryLog doses={state.doses} />
+
+      {state.setup?.connected && !state.setup.startToken && (
+        <ConnectPhone shareToken={token} setup={state.setup} hasMedicines onChange={load} />
+      )}
     </div>
   );
 }

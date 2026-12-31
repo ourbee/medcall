@@ -19,11 +19,13 @@ export default function DoseRow({
   onAction,
   showUndo = false,
   readOnly = false,
+  canSkip = true,
 }: {
   item: TodayItem;
   onAction?: (action: 'taken' | 'undo' | 'skip') => void;
   showUndo?: boolean;
   readOnly?: boolean;
+  canSkip?: boolean;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -61,9 +63,11 @@ export default function DoseRow({
           <button className="btn-primary btn-huge" onClick={() => onAction?.('taken')}>
             ✓ {t('today.markTaken')}
           </button>
-          <button className="btn-quiet" onClick={() => onAction?.('skip')}>
-            {t('today.skip')}
-          </button>
+          {canSkip && (
+            <button className="btn-quiet" onClick={() => onAction?.('skip')}>
+              {t('today.skip')}
+            </button>
+          )}
         </>
       )}
 
