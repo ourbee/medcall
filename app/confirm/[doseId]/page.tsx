@@ -32,7 +32,8 @@ export default function ConfirmPage({ params }: { params: Promise<{ doseId: stri
 
   if (!ready) return <p className="muted">{t('common.loading')}</p>;
 
-  if (done) {
+  // Already answered, perhaps from the lock screen: never ask again.
+  if (done || dose?.status === 'taken') {
     return (
       <div className="stack">
         <p className="status-word status-taken" style={{ fontSize: 'var(--fs-title)' }}>

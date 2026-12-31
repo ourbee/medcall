@@ -25,6 +25,7 @@ create table if not exists medicines (
   start_date  date not null default current_date,
   end_date    date,                     -- null = ongoing
   is_active   boolean not null default true,
+  removed_at  timestamptz,              -- set = removed from the list, history kept
   created_at  timestamptz not null default now()
 );
 create index if not exists medicines_profile_idx on medicines(profile_id);
@@ -38,7 +39,8 @@ create table if not exists doses (
   taken_at              timestamptz,
   nag_count             int not null default 0,
   last_nag_at           timestamptz,
-  caregiver_alerted_at  timestamptz,           -- set once; the one-hour alert is never sent twice
+  caregiver_alerted_at  timestamptz,           -- legacy; caregiver_alerts now tracks this per phone
+  delivered_at          timestamptz,           -- when their phone last displayed a reminder for this dose
   unique (medicine_id, scheduled_for)          -- the dose generator can never double-create a dose
 );
 create index if not exists doses_pending_idx on doses(status, scheduled_for);
@@ -61,13 +63,31 @@ create table if not exists push_subscriptions (
   profile_id     uuid not null references profiles(id) on delete cascade,
   role           text not null check (role in ('patient','caregiver')),
   share_link_id  uuid references share_links(id) on delete cascade,  -- caregiver subs die with their link
-  endpoint       text unique not null,
+  endpoint       text not null,
   p256dh         text not null,
   auth           text not null,
   created_at     timestamptz not null default now(),
   failed_count   int not null default 0
 );
 create index if not exists push_subs_profile_idx on push_subscriptions(profile_id);
+-- one phone may receive its owner's reminders and alerts for several parents
+create unique index if not exists push_subs_endpoint_person_idx
+  on push_subscriptions(endpoint, profile_id, role);
+
+-- one row per dose per caregiver phone; sent_at stays null until the push is accepted
+create table if not exists caregiver_alerts (
+  dose_id          uuid not null references doses(id) on delete cascade,
+  subscription_id  uuid not null references push_subscriptions(id) on delete cascade,
+  claimed_at       timestamptz not null default now(),
+  sent_at          timestamptz,
+  primary key (dose_id, subscription_id)
+);
+
+-- the reminder scheduler stamps this every minute
+create table if not exists engine_heartbeat (
+  id            int primary key default 1 check (id = 1),
+  last_tick_at  timestamptz not null
+);
 
 -- brute-force protection for the six-character pairing code
 create table if not exists pair_attempts (

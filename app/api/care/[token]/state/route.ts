@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { shareFromToken } from '@/lib/auth';
+import { reminderHealth, type HealthRow } from '@/lib/health';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,9 +32,20 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   // Every caregiver sees the schedule; only 'setup' links may edit it.
   const medicines = await sql`
     select id, name, note, times, start_date::text, end_date::text, is_active, created_at
-    from medicines where profile_id = ${share.profile_id} order by created_at`;
+    from medicines where profile_id = ${share.profile_id} and removed_at is null order by created_at`;
+
+  const [health] = await sql<HealthRow[]>`
+    select
+      (select last_tick_at from engine_heartbeat where id = 1) as last_tick_at,
+      (select count(*)::int from push_subscriptions
+        where profile_id = ${share.profile_id} and role = 'patient') as phones,
+      (select max(delivered_at) from doses where profile_id = ${share.profile_id}) as last_delivered_at,
+      (select max(scheduled_for) from doses
+        where profile_id = ${share.profile_id} and nag_count > 0
+          and scheduled_for <= now() - interval '10 minutes') as last_due_at`;
 
   return NextResponse.json({
+    reminders: { status: reminderHealth(health, new Date()), lastDeliveredAt: health.last_delivered_at },
     permission: share.permission,
     timezone: profile?.timezone ?? 'Asia/Kolkata',
     doses,

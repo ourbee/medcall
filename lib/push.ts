@@ -19,23 +19,25 @@ function ensureConfigured() {
 
 export type SubRow = { id: string; endpoint: string; p256dh: string; auth: string };
 
-// Sends one push. On a permanent failure (404/410 = subscription dead) the row
-// is removed; on other failures failed_count is bumped and rows failing five
-// times in a row are pruned by the tick.
-export async function sendPush(sub: SubRow, payload: object): Promise<boolean> {
+// Sends one push. High urgency: at normal urgency a sleeping Android phone may sit
+// on a medicine reminder until it next wakes. ttlSeconds is how long the push
+// service holds it for a phone that is offline. On a permanent failure (404/410 = subscription dead) the row
+// is removed; on other failures failed_count is bumped and rows that keep
+// failing (MAX_PUSH_FAILURES) are pruned by the tick.
+export async function sendPush(sub: SubRow, payload: object, ttlSeconds = 600): Promise<boolean> {
   ensureConfigured();
   try {
     await webpush.sendNotification(
       { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
       JSON.stringify(payload),
-      { TTL: 600 }
+      { TTL: ttlSeconds, urgency: 'high', timeout: 10_000 }
     );
     await sql`update push_subscriptions set failed_count = 0 where id = ${sub.id} and failed_count > 0`;
     return true;
   } catch (err: unknown) {
     const status = (err as { statusCode?: number }).statusCode;
     if (status === 404 || status === 410) {
-      await sql`delete from push_subscriptions where id = ${sub.id}`;
+      await sql`delete from push_subscriptions where endpoint = ${sub.endpoint}`;
     } else {
       await sql`update push_subscriptions set failed_count = failed_count + 1 where id = ${sub.id}`;
     }

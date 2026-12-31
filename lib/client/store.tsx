@@ -15,6 +15,9 @@ import {
   type ReactNode,
 } from 'react';
 import type { Dose, Medicine } from './today';
+import { applyQueue, lastActions, mergeTaps, removeItem, shouldRetry, type QueueItem } from './queue';
+import { clearSwData, closeReminder, parkTap, readTaps, saveLabels, unparkTap } from './swdata';
+import { dropSubscription, unfollow } from './push';
 import { LocaleProvider, type Locale, LOCALES } from './i18n';
 
 export type Device = {
@@ -37,14 +40,6 @@ export type ServerState = {
   medicines: Medicine[];
   doses: Dose[];
   fetchedAt: string;
-};
-
-type QueueItem = {
-  action: 'taken' | 'undo' | 'skip' | 'snooze';
-  doseId?: string;
-  medicineId?: string;
-  scheduledFor?: string;
-  at: string;
 };
 
 const KEYS = {
@@ -145,31 +140,75 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const flushQueue = useCallback(async (): Promise<boolean> => {
-    let queue = readLS<QueueItem[]>(KEYS.queue) ?? [];
-    while (queue.length > 0) {
-      const item = queue[0];
-      try {
-        const res = await api('/api/doses/action', { method: 'POST', body: JSON.stringify(item) });
-        if (res.status >= 500) return false; // server trouble — try again later
-        queue = queue.slice(1); // success or permanent 4xx: drop it
-        writeLS(KEYS.queue, queue);
-      } catch {
-        return false; // offline — keep the queue
+  // Sends every waiting tap, oldest first. Only one flush runs at a time, and it
+  // re-reads the queue each round, so a tap made meanwhile is never overwritten.
+  const flushing = useRef<Promise<boolean> | null>(null);
+  const recent = useRef<QueueItem[]>([]); // the last few taps, sent or not
+  const flushQueue = useCallback((): Promise<boolean> => {
+    if (flushing.current) return flushing.current;
+    const readQueue = () => readLS<QueueItem[]>(KEYS.queue) ?? [];
+
+    // Leave unsent Taken taps with the service worker too: it can send them,
+    // and hold back a repeat reminder, while the app is closed.
+    const park = async () => {
+      const token = deviceRef.current?.deviceToken;
+      for (const [doseId, item] of lastActions(readQueue())) {
+        if (item.action === 'taken' && token) await parkTap({ doseId, at: item.at, token });
+        else await unparkTap(doseId);
       }
-    }
-    return true;
+      return false;
+    };
+
+    const run = async (): Promise<boolean> => {
+      const taps = await readTaps(); // taps made on notifications
+      if (taps.length > 0) {
+        writeLS(KEYS.queue, mergeTaps(readQueue(), taps));
+        setServerState((prev) => (prev ? applyQueue(prev, readQueue()) : prev));
+      }
+      for (;;) {
+        const item = readQueue()[0];
+        if (!item) {
+          flushing.current = null;
+          return true;
+        }
+        try {
+          const res = await api('/api/doses/action', {
+            method: 'POST',
+            body: JSON.stringify(item),
+            signal: AbortSignal.timeout(15_000), // a hung request must not block later taps
+          });
+          if (shouldRetry(res.status)) return await park();
+        } catch {
+          return await park(); // offline — keep the queue
+        }
+        writeLS(KEYS.queue, removeItem(readQueue(), item));
+        if (item.doseId) await unparkTap(item.doseId);
+      }
+    };
+    const mine: Promise<boolean> = run().finally(() => {
+      if (flushing.current === mine) flushing.current = null;
+    });
+    flushing.current = mine;
+    return mine;
   }, [api]);
 
   const sync = useCallback(
     async (days = 7): Promise<ServerState | null> => {
       if (!deviceRef.current) return null;
       await flushQueue();
+      const askedAt = new Date().toISOString();
       try {
         const res = await api(`/api/state?days=${days}`);
         if (!res.ok) return null;
         const data = await res.json();
-        const next: ServerState = { ...data, fetchedAt: new Date().toISOString() };
+        // Taps still waiting, or made while this answer was on its way, outrank it.
+        const queue = readLS<QueueItem[]>(KEYS.queue) ?? [];
+        const since = recent.current.filter((i) => i.at >= askedAt && !queue.some((q) => q.at === i.at));
+        const waiting = [...queue, ...since].sort((a, b) => (a.at < b.at ? -1 : 1));
+        const next: ServerState = applyQueue(
+          { ...data, fetchedAt: new Date().toISOString() },
+          waiting
+        );
         setServerState(next);
         writeLS(KEYS.state, next);
         setOnline(true);
@@ -216,35 +255,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       target: { doseId: string | null; medicineId: string; scheduledForIso: string }
     ) => {
       const at = new Date().toISOString();
-      setServerState((prev) => {
-        if (!prev) return prev;
-        const statusFor = { taken: 'taken', skip: 'skipped', undo: 'pending', snooze: 'pending' } as const;
-        let found = false;
-        const doses = prev.doses.map((d) => {
-          const match = target.doseId
-            ? d.id === target.doseId
-            : d.medicine_id === target.medicineId && d.scheduled_for === target.scheduledForIso;
-          if (!match) return d;
-          found = true;
-          return { ...d, status: statusFor[action], taken_at: action === 'taken' ? at : null };
-        });
-        if (!found && action !== 'snooze') {
-          const med = prev.medicines.find((m) => m.id === target.medicineId);
-          doses.push({
-            id: `local-${target.medicineId}-${target.scheduledForIso}`,
-            medicine_id: target.medicineId,
-            scheduled_for: target.scheduledForIso,
-            status: statusFor[action],
-            taken_at: action === 'taken' ? at : null,
-            name: med?.name ?? '',
-            note: med?.note ?? null,
-          });
-        }
-        const next = { ...prev, doses };
-        writeLS(KEYS.state, next);
-        return next;
-      });
-
       const queue = readLS<QueueItem[]>(KEYS.queue) ?? [];
       const item: QueueItem = { action, at };
       if (target.doseId && !target.doseId.startsWith('local-')) item.doseId = target.doseId;
@@ -254,7 +264,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       queue.push(item);
       writeLS(KEYS.queue, queue);
-      await flushQueue();
+      setServerState((prev) => {
+        if (!prev) return prev;
+        const next = applyQueue(prev, [item]);
+        writeLS(KEYS.state, next);
+        return next;
+      });
+      if (item.doseId && action !== 'undo') void closeReminder(item.doseId);
+      recent.current = [...recent.current.slice(-20), item];
+      // If a failing flush was already winding down, this tap may have missed being
+      // parked with the service worker; one more round makes sure of it.
+      if (!(await flushQueue())) await flushQueue();
     },
     [flushQueue]
   );
@@ -277,6 +297,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const removeFamilyLink = useCallback((token: string) => {
+    void unfollow(token); // no list entry, no alerts
     setFamily((prev) => {
       const next = prev.filter((f) => f.token !== token);
       writeLS(KEYS.family, next);
@@ -304,11 +325,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch {
       return false;
     }
+    await dropSubscription();
+    await clearSwData();
     for (const key of Object.values(KEYS)) localStorage.removeItem(key);
+    setFamily([]);
     setDevice(null);
     setServerState(null);
     return true;
   }, [api]);
+
+  // Alerts are named on this phone: the server never learns who "Maa" is.
+  useEffect(() => {
+    if (!ready) return;
+    void saveLabels(Object.fromEntries(family.flatMap((f) => (f.label ? [[f.token, f.label]] : []))));
+  }, [ready, family]);
 
   // Flush the offline queue the moment the connection returns.
   useEffect(() => {

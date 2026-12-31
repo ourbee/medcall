@@ -10,12 +10,12 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useApp } from '@/lib/client/store';
 import { useT } from '@/lib/client/i18n';
-import { ensureSubscribed, registerSW } from '@/lib/client/push';
+import { NOTIF_GRANTED, registerSW, subscribeAll } from '@/lib/client/push';
 
 // Wraps every page: registers the service worker, silently repairs the push
 // subscription on each launch, and shows the bottom navigation on patient pages.
 export default function AppShell({ children }: { children: ReactNode }) {
-  const { device, ready } = useApp();
+  const { device, ready, family } = useApp();
   const t = useT();
   const pathname = usePathname();
 
@@ -23,9 +23,22 @@ export default function AppShell({ children }: { children: ReactNode }) {
     void registerSW();
   }, []);
 
+  // An installed app can stay open for weeks, so repair on every return to it,
+  // not only on a cold start. Covers the owner and every parent followed here.
   useEffect(() => {
-    if (device) void ensureSubscribed({ deviceToken: device.deviceToken });
-  }, [device]);
+    if (!ready) return;
+    const repair = () => {
+      if (document.visibilityState !== 'visible') return;
+      void subscribeAll(device?.deviceToken, family.map((f) => f.token));
+    };
+    repair();
+    document.addEventListener('visibilitychange', repair);
+    window.addEventListener(NOTIF_GRANTED, repair);
+    return () => {
+      document.removeEventListener('visibilitychange', repair);
+      window.removeEventListener(NOTIF_GRANTED, repair);
+    };
+  }, [ready, device, family]);
 
   // If this phone has its own profile, the nav stays visible everywhere — even
   // on a family member's care page — so one person can take their own medicines

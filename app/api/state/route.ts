@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
 
   const medicines = await sql`
     select id, name, note, times, start_date::text, end_date::text, is_active, created_at
-    from medicines where profile_id = ${profile.id} order by created_at`;
+    from medicines where profile_id = ${profile.id} and removed_at is null order by created_at`;
 
   const doses = await sql`
     select d.id, d.medicine_id, d.scheduled_for, d.status, d.taken_at, m.name, m.note

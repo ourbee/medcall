@@ -20,3 +20,16 @@ export const STALE_MISSED_HOURS = 12;
 
 // How far ahead dose rows are materialised.
 export const GENERATE_AHEAD_HOURS = 24;
+
+// A caregiver alert keeps being retried, and is held for an offline phone, this long.
+export const CAREGIVER_ALERT_WINDOW_HOURS = 12;
+
+// If one alert send fails, wait this long before trying it again.
+export const ALERT_RETRY_MINUTES = 2;
+
+// Consecutive failures before a push subscription is dropped. High on purpose: a short
+// push-service outage must not silently switch off someone's reminders.
+export const MAX_PUSH_FAILURES = 50;
+
+// The scheduler runs every minute; silence longer than this means it has stopped.
+export const HEARTBEAT_STALE_MINUTES = 10;
